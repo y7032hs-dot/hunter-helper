@@ -17,7 +17,18 @@ function newSession() {
 function load(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
-function save(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+function save(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 저장 불가 시 무시 */ }
+}
+
+// 페이지 안에서 띄우는 확인 창 (브라우저 기본 confirm 대신)
+function ask(message, onYes) {
+  $("askText").textContent = message;
+  $("askBox").hidden = false;
+  $("askYes").focus();
+  $("askYes").onclick = () => { $("askBox").hidden = true; onYes(); };
+  $("askNo").onclick = () => { $("askBox").hidden = true; };
+}
 
 // ----- 설정 -----
 const settingInputs = ["spot", "expPerKill", "expGoal"];
@@ -139,8 +150,9 @@ $("pauseBtn").onclick = () => {
   persist(); render();
 };
 
-$("endBtn").onclick = () => {
-  if (!confirm("이번 사냥을 끝내고 기록에 저장할까요?")) return;
+$("endBtn").onclick = () => ask("이번 사냥을 끝내고 기록에 저장할까요?", endSession);
+
+function endSession() {
   const ms = elapsed();
   const exp = session.kills * num("expPerKill");
   const history = load(HISTORY_KEY) || [];
@@ -157,7 +169,7 @@ $("endBtn").onclick = () => {
   session = newSession();
   clearInterval(tick);
   persist(); render(); renderDrops(); renderHistory();
-};
+}
 
 function addKills(n) {
   session.kills = Math.max(0, session.kills + n);
@@ -169,7 +181,7 @@ $("undoBtn").onclick = () => addKills(-1);
 
 // 스페이스바로도 처치 +1
 document.addEventListener("keydown", (e) => {
-  if (e.code === "Space" && session.running && e.target.tagName !== "INPUT") {
+  if (e.code === "Space" && session.running && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON" && $("askBox").hidden) {
     e.preventDefault();
     addKills(1);
   }
@@ -188,11 +200,10 @@ $("dropForm").onsubmit = (e) => {
   persist(); renderDrops();
 };
 
-$("clearHistoryBtn").onclick = () => {
-  if (!confirm("지난 사냥 기록을 모두 삭제할까요?")) return;
+$("clearHistoryBtn").onclick = () => ask("지난 사냥 기록을 모두 삭제할까요?", () => {
   save(HISTORY_KEY, []);
   renderHistory();
-};
+});
 
 // ----- 시작 -----
 if (session.running) startTick();
