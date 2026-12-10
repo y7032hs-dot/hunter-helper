@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hunter Helper · 게임 사냥 도우미</title>
+  <meta name="claude:search" content="게임 사냥 도우미: 사냥 시간을 재고 처치 버튼으로 몬스터 수를 세면 시간당 경험치와 레벨업 예상 시간을 계산해 주는 도구입니다. 획득 아이템과 지난 사냥 기록도 남길 수 있습니다. 어두운 화면에 노란 큰 버튼이 있는 사냥 카운터, 경험치 계산기입니다.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <a class="home" href="../">← 헌터 헬퍼 홈</a>
+    <h1>🏹 Hunter Helper</h1>
+    <p class="sub">게임 사냥 기록과 효율 계산을 도와주는 도구</p>
+  </header>
+
+  <main>
+    <!-- 1. 사냥 설정 -->
+    <section class="card">
+      <h2>⚙️ 사냥 설정</h2>
+      <div class="grid2">
+        <label>사냥터 이름
+          <input id="spot" type="text" placeholder="예: 어둠의 숲">
+        </label>
+        <label>몬스터 1마리당 경험치
+          <input id="expPerKill" type="number" min="0" value="100">
+        </label>
+        <label>레벨업까지 남은 경험치
+          <input id="expGoal" type="number" min="0" value="10000">
+        </label>
+      </div>
+    </section>
+
+    <!-- 2. 사냥 진행 -->
+    <section class="card">
+      <h2>⏱️ 사냥 진행</h2>
+      <div class="timer" id="timer">00:00:00</div>
+      <div class="row">
+        <button id="startBtn" class="primary">시작</button>
+        <button id="pauseBtn" disabled>일시정지</button>
+        <button id="endBtn" class="danger" disabled>사냥 끝내기</button>
+      </div>
+
+      <button id="killBtn" class="kill" disabled>⚔️ 처치 +1</button>
+      <div class="row small">
+        <button id="kill10Btn" disabled>+10</button>
+        <button id="undoBtn" disabled>-1 되돌리기</button>
+      </div>
+
+      <div class="stats">
+        <div><span>처치 수</span><b id="kills">0</b></div>
+        <div><span>얻은 경험치</span><b id="exp">0</b></div>
+        <div><span>시간당 처치</span><b id="killsPerHour">0</b></div>
+        <div><span>시간당 경험치</span><b id="expPerHour">0</b></div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-label">
+          레벨업 진행도 <b id="progressPct">0%</b>
+          · 예상 남은 시간 <b id="eta">-</b>
+        </div>
+        <div class="progress"><div id="progressBar"></div></div>
+      </div>
+    </section>
+
+    <!-- 3. 획득 아이템 -->
+    <section class="card">
+      <h2>🎁 획득 아이템</h2>
+      <form id="dropForm" class="row">
+        <input id="dropName" type="text" placeholder="아이템 이름" required>
+        <input id="dropCount" type="number" min="1" value="1" class="narrow">
+        <button type="submit">추가</button>
+      </form>
+      <ul id="dropList" class="list"></ul>
+    </section>
+
+    <!-- 4. 사냥 기록 -->
+    <section class="card">
+      <h2>📜 지난 사냥 기록</h2>
+      <ul id="historyList" class="list"></ul>
+      <button id="clearHistoryBtn" class="link">기록 전체 삭제</button>
+    </section>
+  </main>
+
+  <div id="askBox" class="ask" hidden>
+    <div class="ask-card" role="dialog" aria-modal="true" aria-labelledby="askText">
+      <p id="askText"></p>
+      <div class="row">
+        <button id="askNo">취소</button>
+        <button id="askYes" class="primary">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>기록은 이 브라우저에만 저장됩니다.</footer>
+  <script src="app.js"></script>
+</body>
+</html>

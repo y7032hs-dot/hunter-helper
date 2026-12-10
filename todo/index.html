@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>할 일 사냥꾼</title>
+<meta name="claude:search" content="할 일 사냥꾼: 할 일을 적으면 슬라임, 늑대, 멧돼지 같은 몬스터로 변하고, 일을 끝내고 처치 버튼을 누르면 경험치와 골드를 얻어 사냥꾼이 레벨업하는 게임형 할 일 목록입니다. 연속 달성 일수와 오늘 잡은 몬스터도 보여 줍니다. 초록 숲 색의 귀여운 투두 리스트, 습관 게임입니다.">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 귀엽고 힘이 나는 모험 일지
+   IDEA: 사냥꾼의 현상수배 게시판 — 할 일이 곧 몬스터
+   PICTURE: 몬스터 카드가 줄지어 선 게시판, 위에 사냥꾼 상태판
+   COLOUR and TYPE: 숲 초록, 나무 갈색, 황금 경험치 / Jua
+   LAYOUT: 한 열, 상태판 → 입력 → 몬스터 게시판 → 오늘 잡은 몬스터 */
+:root{color-scheme:light dark;--bg:light-dark(#e9f3dc,#0f1f14);--card:light-dark(#fffaf0,#1b2e20);--ink:light-dark(#1d2a1f,#eef5e6);--muted:light-dark(#6b5a43,#b8c7ae);--line:light-dark(#7a4a24,#4c6b4f);--leaf:#2f7d3e;--gold:#ffc93c;--red:#e6303a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Jua",system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+h1{margin:0;font-size:clamp(32px,7vw,44px);line-height:1.05;font-weight:400;color:var(--leaf)}
+h2{margin:0 0 10px;font-size:22px;font-weight:400}
+.sub{margin:4px 0 16px;color:var(--muted)}
+.card{background:var(--card);border:3px solid var(--line);border-radius:18px;padding:16px;margin-bottom:16px}
+.hero{display:grid;grid-template-columns:72px 1fr;gap:14px;align-items:center}
+.hero svg{width:72px;height:72px}
+.title{font-size:22px}.title small{font-size:15px;color:var(--muted);margin-left:6px}
+.bar{height:16px;background:light-dark(#e6dcc4,#0c170f);border-radius:8px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--gold);transition:width .4s}
+.chips{display:flex;flex-wrap:wrap;gap:8px;font-size:15px}
+.chips span{background:light-dark(#f3e7c8,#24402b);border-radius:10px;padding:3px 10px}
+form{display:grid;grid-template-columns:1fr auto;gap:8px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:light-dark(#fff,#0f1f14);border:2px solid var(--line);border-radius:12px;padding:10px 12px;min-height:46px}
+.diff{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.diff label{flex:1;display:flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:12px;padding:8px 10px;cursor:pointer;min-height:44px;font-size:15px}
+.diff input{min-height:0;accent-color:var(--leaf)}
+button{font:inherit;cursor:pointer;border-radius:12px;min-height:44px}
+.go{background:var(--gold);color:#1d2a1f;border:3px solid #7a4a24;font-size:18px;padding:0 18px}
+:focus-visible{outline:3px solid #2b7bd8;outline-offset:2px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.mob{background:var(--card);border:3px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:6px;text-align:center;position:relative;transition:transform .2s,opacity .35s}
+.mob svg{width:86px;height:70px;margin:0 auto}
+.mob .name{font-size:18px;overflow-wrap:anywhere}
+.mob .rw{font-size:14px;color:var(--muted)}
+.mob .acts{display:grid;grid-template-columns:1fr auto;gap:6px}
+.kill{background:var(--red);color:#fff;border:0;font-size:17px}
+.run{background:none;border:2px solid var(--line);color:var(--muted);font-size:14px;padding:0 10px}
+.mob.dying{transform:scale(1.15) rotate(-6deg);opacity:0}
+.empty{color:var(--muted);text-align:center;padding:18px;grid-column:1/-1}
+.done li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.done ul{list-style:none;margin:0;padding:0}
+.done s{color:var(--muted)}
+.pop{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);font-size:30px;color:var(--gold);-webkit-text-stroke:1px #1d2a1f;pointer-events:none;animation:up 1s forwards}
+@keyframes up{to{transform:translate(-50%,-160%);opacity:0}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--leaf);color:#fff;padding:12px 20px;border-radius:14px;font-size:18px;box-shadow:0 6px 0 rgba(0,0,0,.2)}
+.toast[hidden]{display:none}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:14px;min-height:0;padding:4px 0}
+.home{color:var(--muted);font-size:15px}
+@media (prefers-reduced-motion:reduce){.mob,.bar i{transition:none}.pop{animation:none;opacity:0}}
+</style>
+</head>
+<body>
+<main>
+  <a class="home" href="../">← 헌터 헬퍼 홈</a>
+  <h1>⚔️ 할 일 사냥꾼</h1>
+  <p class="sub">할 일을 적으면 몬스터가 나타나요. 일을 끝내고 처치하세요!</p>
+
+  <section class="card hero">
+    <svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="38" r="30" fill="#cfe8c0"/><ellipse cx="36" cy="50" rx="17" ry="16" fill="#2f7d3e"/><circle cx="38" cy="30" r="12" fill="#ffd9b0"/><path d="M24 30Q36 4 52 26Q38 18 24 30Z" fill="#245f30"/><circle cx="43" cy="30" r="2" fill="#1d2a1f"/><path d="M52 34a16 16 0 0 1 0 26" stroke="#8a5a2b" stroke-width="3" fill="none"/></svg>
+    <div>
+      <div class="title">레벨 <span id="lvl">1</span> <small id="rank">새내기 사냥꾼</small></div>
+      <div class="bar"><i id="expBar" style="width:0"></i></div>
+      <div class="chips"><span>✨ <b id="expTxt">0 / 50</b></span><span>💰 <b id="gold">0</b> 골드</span><span>🔥 <b id="streak">0</b>일 연속</span><span>⚔️ 오늘 <b id="today">0</b>마리</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>새 몬스터 불러오기</h2>
+    <form id="form">
+      <input id="task" placeholder="예: 영어 단어 20개 외우기" maxlength="60" required aria-label="할 일">
+      <button class="go">등장!</button>
+      <div class="diff" role="radiogroup" aria-label="난이도">
+        <label><input type="radio" name="d" value="slime" checked> 🟢 쉬움</label>
+        <label><input type="radio" name="d" value="wolf"> 🐺 보통</label>
+        <label><input type="radio" name="d" value="boar"> 🐗 어려움</label>
+      </div>
+    </form>
+  </section>
+
+  <h2>📜 현상수배 게시판</h2>
+  <div class="board" id="board"></div>
+
+  <section class="card done" style="margin-top:16px">
+    <h2>🏆 오늘 잡은 몬스터</h2>
+    <ul id="doneList"></ul>
+    <button class="link" id="resetBtn">모든 기록 초기화</button>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const KEY = "todoHunter.v1";
+const KIND = {
+  slime: { n: "슬라임", exp: 10, gold: 5 },
+  wolf: { n: "늑대", exp: 25, gold: 12 },
+  boar: { n: "멧돼지", exp: 60, gold: 30 },
+};
+const RANKS = [[1, "새내기 사냥꾼"], [3, "숲길 사냥꾼"], [6, "날쌘 사냥꾼"], [10, "베테랑 사냥꾼"], [15, "전설의 사냥꾼"], [25, "숲의 수호자"]];
+const SVG = {
+  slime: '<svg viewBox="0 0 86 70"><ellipse cx="43" cy="62" rx="30" ry="6" fill="#0002"/><path d="M13 58Q13 18 43 16Q73 18 73 58Z" fill="#5ccf6a"/><ellipse cx="31" cy="30" rx="6" ry="3.5" fill="#fff8" transform="rotate(-25 31 30)"/><circle cx="36" cy="40" r="5" fill="#fff"/><circle cx="52" cy="40" r="5" fill="#fff"/><circle cx="37.5" cy="40" r="2.5"/><circle cx="53.5" cy="40" r="2.5"/></svg>',
+  wolf: '<svg viewBox="0 0 86 70"><ellipse cx="43" cy="63" rx="30" ry="5" fill="#0002"/><rect x="24" y="44" width="6" height="17" fill="#4b5059"/><rect x="52" y="44" width="6" height="17" fill="#4b5059"/><ellipse cx="38" cy="40" rx="24" ry="14" fill="#7d8591"/><path d="M14 38Q2 22 8 16L20 32Z" fill="#7d8591"/><ellipse cx="62" cy="30" rx="13" ry="11" fill="#7d8591"/><path d="M56 22L59 8L65 21Z" fill="#7d8591"/><circle cx="66" cy="28" r="2.5" fill="#e6303a"/><circle cx="74" cy="33" r="2.5"/></svg>',
+  boar: '<svg viewBox="0 0 86 70"><ellipse cx="43" cy="63" rx="32" ry="5" fill="#0002"/><rect x="22" y="46" width="8" height="15" fill="#4a2c16"/><rect x="52" y="46" width="8" height="15" fill="#4a2c16"/><ellipse cx="40" cy="38" rx="30" ry="20" fill="#9a5f34"/><ellipse cx="36" cy="21" rx="18" ry="6" fill="#7a4626"/><ellipse cx="70" cy="41" rx="7" ry="8" fill="#e7a6a0"/><path d="M64 47L76 34L68 50Z" fill="#fff8e6"/><circle cx="58" cy="33" r="3.5" fill="#fff"/><circle cx="59" cy="33" r="1.8"/></svg>',
+};
+
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const dayDiff = (a, b) => Math.round((new Date(b.replace(/-/g, "/")) - new Date(a.replace(/-/g, "/"))) / 864e5);
+
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch {}
+S = S || { lvl: 1, exp: 0, gold: 0, streak: 0, lastDay: null, tasks: [], done: [] };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const need = (l) => 30 + l * 20;
+
+function render() {
+  $("lvl").textContent = S.lvl;
+  $("rank").textContent = RANKS.filter(([l]) => S.lvl >= l).pop()[1];
+  $("expBar").style.width = `${Math.min(100, S.exp / need(S.lvl) * 100)}%`;
+  $("expTxt").textContent = `${S.exp} / ${need(S.lvl)}`;
+  $("gold").textContent = S.gold.toLocaleString("ko-KR");
+  const alive = S.lastDay && dayDiff(S.lastDay, today()) <= 1;
+  $("streak").textContent = alive ? S.streak : 0;
+  const todays = S.done.filter((d) => d.day === today());
+  $("today").textContent = todays.length;
+
+  const board = $("board");
+  board.innerHTML = "";
+  if (!S.tasks.length) board.innerHTML = '<p class="empty">게시판이 비었어요. 위에서 할 일을 적어 몬스터를 불러오세요!</p>';
+  for (const t of S.tasks) {
+    const k = KIND[t.kind], el = document.createElement("article");
+    el.className = "mob";
+    el.innerHTML = `${SVG[t.kind]}<div class="name"></div><div class="rw">${k.n} · ✨${k.exp} 💰${k.gold}</div>
+      <div class="acts"><button class="kill">처치!</button><button class="run" title="보상 없이 지우기">놓아주기</button></div>`;
+    el.querySelector(".name").textContent = t.text;
+    el.querySelector(".kill").onclick = () => defeat(t, el);
+    el.querySelector(".run").onclick = () => { S.tasks = S.tasks.filter((x) => x !== t); save(); render(); };
+    board.appendChild(el);
+  }
+
+  const ul = $("doneList");
+  ul.innerHTML = "";
+  if (!todays.length) ul.innerHTML = '<li class="empty">아직 오늘 잡은 몬스터가 없어요</li>';
+  for (const d of todays.slice().reverse()) {
+    const li = document.createElement("li");
+    li.innerHTML = "<s></s><span></span>";
+    li.firstChild.textContent = d.text;
+    li.lastChild.textContent = `${KIND[d.kind].n} · +${KIND[d.kind].exp}✨`;
+    ul.appendChild(li);
+  }
+}
+
+function pop(text) {
+  const p = document.createElement("div");
+  p.className = "pop"; p.textContent = text;
+  document.body.appendChild(p); setTimeout(() => p.remove(), 1000);
+}
+let toastT;
+function toast(text) {
+  $("toast").textContent = text; $("toast").hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => $("toast").hidden = true, 2500);
+}
+
+function defeat(t, el) {
+  const k = KIND[t.kind], d = today();
+  el.classList.add("dying");
+  pop(`+${k.exp}✨ +${k.gold}💰`);
+  if (S.lastDay !== d) { S.streak = S.lastDay && dayDiff(S.lastDay, d) === 1 ? S.streak + 1 : 1; S.lastDay = d; }
+  S.exp += k.exp; S.gold += k.gold;
+  let up = false;
+  while (S.exp >= need(S.lvl)) { S.exp -= need(S.lvl); S.lvl++; up = true; }
+  S.tasks = S.tasks.filter((x) => x !== t);
+  S.done.push({ text: t.text, kind: t.kind, day: d });
+  S.done = S.done.slice(-200);
+  save();
+  if (up) toast(`⭐ 레벨 업! 이제 레벨 ${S.lvl}이에요`);
+  setTimeout(render, 350);
+}
+
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  const text = $("task").value.trim();
+  if (!text) return;
+  S.tasks.push({ text, kind: document.querySelector('input[name="d"]:checked').value, at: Date.now() });
+  $("task").value = ""; save(); render(); $("task").focus();
+};
+
+let armed = false;
+$("resetBtn").onclick = () => {
+  if (!armed) { armed = true; $("resetBtn").textContent = "정말 초기화할까요? 한 번 더 누르세요"; setTimeout(() => { armed = false; $("resetBtn").textContent = "모든 기록 초기화"; }, 3000); return; }
+  S = { lvl: 1, exp: 0, gold: 0, streak: 0, lastDay: null, tasks: [], done: [], seeded: true };
+  armed = false; $("resetBtn").textContent = "모든 기록 초기화"; save(); render();
+};
+
+if (!S.seeded) {
+  S.seeded = true;
+  S.tasks = [{ text: "물 한 잔 마시기", kind: "slime" }, { text: "방 청소 10분", kind: "wolf" }, { text: "숙제 끝내기", kind: "boar" }];
+  save();
+}
+render();
+}
+</script>
+</body>
+</html>

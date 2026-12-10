@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>취업 사냥꾼</title>
+<meta name="claude:search" content="취업 사냥꾼: 지원할 회사와 직무, 마감일, 진행 단계, 메모를 적어 두면 마감까지 남은 날(D-day)과 단계별 현황을 한눈에 보여 주는 취업 지원 관리 도구입니다. 관심, 지원 완료, 서류 합격, 면접, 최종 합격, 불합격 단계로 거르고 바꿀 수 있습니다. 크림색 카드와 파란 강조색의 잡 헌팅 트래커, 채용 지원 현황판입니다.">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 차분하지만 응원하는 취업 수첩
+   IDEA: 사냥꾼의 원정 지도 — 회사마다 단계 깃발을 꽂아 가는 길
+   PICTURE: 단계별 개수가 이어진 진행 띠 + 마감 임박 순 카드 목록
+   COLOUR and TYPE: 크림, 잉크, 하늘 파랑 강조, 마감 임박엔 빨강 / Jua
+   LAYOUT: 한 열, 진행 띠 → 입력 → 거르기 탭 → 카드 목록 */
+:root{color-scheme:light dark;--bg:light-dark(#eef2f7,#0e1622);--card:light-dark(#fffdf7,#172233);--ink:light-dark(#18222f,#e9eef5);--muted:light-dark(#5d6b7c,#a7b4c4);--line:light-dark(#c9d3df,#2c3c52);--blue:#2b6fd6;--red:#e6303a;--gold:#f2b51d;--green:#2f9d55}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Jua",system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+h1{margin:0;font-size:clamp(32px,7vw,44px);line-height:1.05;font-weight:400;color:var(--blue)}
+h2{margin:0 0 10px;font-size:22px;font-weight:400}
+.sub{margin:4px 0 16px;color:var(--muted)}
+.home{color:var(--muted);font-size:15px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.flow div{background:light-dark(#e7eef8,#1d2c42);border-radius:12px;padding:10px 4px;text-align:center}
+.flow b{display:block;font-size:clamp(22px,5vw,30px);font-weight:400;color:var(--blue)}
+.flow span{font-size:13px;color:var(--muted)}
+.flow .win b{color:var(--green)}.flow .lose b{color:var(--muted)}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+form .full{grid-column:1/-1}
+label{display:grid;gap:2px;font-size:14px;color:var(--muted)}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:light-dark(#fff,#0e1622);border:2px solid var(--line);border-radius:10px;padding:9px 11px;min-height:44px;width:100%}
+textarea{min-height:64px;resize:vertical}
+button{font:inherit;cursor:pointer;border-radius:10px;min-height:44px}
+.go{background:var(--blue);color:#fff;border:0;font-size:18px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
+.tabs button{background:var(--card);border:2px solid var(--line);color:var(--ink);padding:0 12px;font-size:15px}
+.tabs button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.list{display:grid;gap:10px}
+.job{background:var(--card);border:2px solid var(--line);border-left:8px solid var(--blue);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.job.win{border-left-color:var(--green)}.job.lose{border-left-color:var(--line);opacity:.75}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.co{font-size:20px;overflow-wrap:anywhere}.role{color:var(--muted);font-size:15px;overflow-wrap:anywhere}
+.dday{flex:none;font-size:18px;padding:2px 10px;border-radius:10px;background:light-dark(#e7eef8,#1d2c42);white-space:nowrap}
+.dday.hot{background:var(--red);color:#fff}.dday.past{color:var(--muted)}
+.memo{font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;background:light-dark(#f5f7fa,#111b29);border-radius:8px;padding:6px 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row select{width:auto;flex:1}
+.del{background:none;border:2px solid var(--line);color:var(--muted);padding:0 12px;font-size:14px}
+.empty{color:var(--muted);text-align:center;padding:20px}
+.note{font-size:13px;color:var(--muted)}
+@media(max-width:560px){.flow{grid-template-columns:repeat(3,minmax(0,1fr))}form{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <a class="home" href="../">← 헌터 헬퍼 홈</a>
+  <h1>💼 취업 사냥꾼</h1>
+  <p class="sub">지원한 회사를 한곳에 모으고, 마감일을 놓치지 마세요.</p>
+
+  <section class="card">
+    <h2>나의 원정 현황</h2>
+    <div class="flow" id="flow"></div>
+  </section>
+
+  <section class="card">
+    <h2>새 회사 추가</h2>
+    <form id="form">
+      <label>회사 이름<input id="co" required maxlength="40" placeholder="예: 숲속전자"></label>
+      <label>직무<input id="role" maxlength="40" placeholder="예: 마케팅 인턴"></label>
+      <label>마감일<input id="due" type="date"></label>
+      <label>진행 단계<select id="stage"></select></label>
+      <label class="full">메모<textarea id="memo" maxlength="400" placeholder="예: 자기소개서 3문항, 포트폴리오 필수"></textarea></label>
+      <button class="go full">추가하기</button>
+    </form>
+  </section>
+
+  <div class="tabs" id="tabs" role="group" aria-label="단계별 보기"></div>
+  <div class="list" id="list"></div>
+  <p class="note">기록은 이 브라우저에만 저장돼요. 마감일이 가까운 순서로 정렬돼요.</p>
+</main>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const KEY = "jobHunter.v1";
+const STAGES = ["관심", "지원 완료", "서류 합격", "면접", "최종 합격", "불합격"];
+let jobs;
+try { jobs = JSON.parse(localStorage.getItem(KEY)); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(jobs)); } catch {} };
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
+if (!Array.isArray(jobs)) {
+  jobs = [
+    { id: 1, co: "숲속전자", role: "마케팅 인턴", due: addDays(2), stage: "관심", memo: "자기소개서 3문항 (예시)" },
+    { id: 2, co: "푸른물산", role: "영업 관리", due: addDays(9), stage: "지원 완료", memo: "" },
+    { id: 3, co: "별빛소프트", role: "고객 지원", due: addDays(-3), stage: "면접", memo: "면접 준비: 회사 소개 읽기" },
+  ];
+}
+let filter = "전체";
+
+$("stage").innerHTML = STAGES.map((s) => `<option>${s}</option>`).join("");
+
+function dday(due) {
+  if (!due) return { t: "마감 없음", c: "" };
+  const [y, m, d] = due.split("-").map(Number);
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const n = Math.round((new Date(y, m - 1, d) - now) / 864e5);
+  if (n < 0) return { t: "마감 지남", c: "past" };
+  if (n === 0) return { t: "D-DAY", c: "hot" };
+  return { t: `D-${n}`, c: n <= 3 ? "hot" : "" };
+}
+
+function render() {
+  $("flow").innerHTML = STAGES.map((s, i) =>
+    `<div class="${i === 4 ? "win" : i === 5 ? "lose" : ""}"><b>${jobs.filter((j) => j.stage === s).length}</b><span>${s}</span></div>`).join("");
+
+  $("tabs").innerHTML = "";
+  for (const s of ["전체", ...STAGES]) {
+    const b = document.createElement("button");
+    b.textContent = s; b.setAttribute("aria-pressed", String(s === filter));
+    b.onclick = () => { filter = s; render(); };
+    $("tabs").appendChild(b);
+  }
+
+  const shown = jobs.filter((j) => filter === "전체" || j.stage === filter)
+    .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+  const list = $("list");
+  list.innerHTML = "";
+  if (!shown.length) list.innerHTML = '<p class="empty">여기에 해당하는 회사가 없어요</p>';
+  for (const j of shown) {
+    const dd = dday(j.due), el = document.createElement("article");
+    el.className = "job" + (j.stage === "최종 합격" ? " win" : j.stage === "불합격" ? " lose" : "");
+    el.innerHTML = `<div class="top"><div><div class="co"></div><div class="role"></div></div><span class="dday ${dd.c}">${dd.t}</span></div>
+      ${j.memo ? '<div class="memo"></div>' : ""}
+      <div class="row"><select aria-label="진행 단계">${STAGES.map((s) => `<option${s === j.stage ? " selected" : ""}>${s}</option>`).join("")}</select>
+      <button class="del">삭제</button></div>`;
+    el.querySelector(".co").textContent = (j.stage === "최종 합격" ? "🏆 " : "") + j.co;
+    el.querySelector(".role").textContent = [j.role, j.due && `마감 ${j.due}`].filter(Boolean).join(" · ");
+    if (j.memo) el.querySelector(".memo").textContent = j.memo;
+    el.querySelector("select").onchange = (e) => { j.stage = e.target.value; save(); render(); };
+    const del = el.querySelector(".del");
+    del.onclick = () => {
+      if (del.dataset.armed) { jobs = jobs.filter((x) => x !== j); save(); render(); return; }
+      del.dataset.armed = "1"; del.textContent = "한 번 더 누르면 삭제";
+      setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = "삭제"; } }, 3000);
+    };
+    list.appendChild(el);
+  }
+}
+
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  const co = $("co").value.trim();
+  if (!co) return;
+  jobs.push({ id: Date.now(), co, role: $("role").value.trim(), due: $("due").value, stage: $("stage").value, memo: $("memo").value.trim() });
+  e.target.reset(); save(); render(); $("co").focus();
+};
+
+save(); render();
+}
+</script>
+</body>
+</html>

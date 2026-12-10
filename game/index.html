@@ -38,12 +38,14 @@ canvas{display:block}
 .stats small{display:block;font-size:13px;color:var(--wood)}
 .stats strong{font-size:24px;font-weight:400}
 #pauseBtn{position:fixed;top:44px;right:12px;width:44px;height:44px;border-radius:12px;border:3px solid var(--wood);background:var(--cream);font:inherit;font-size:18px;cursor:pointer}
-#pauseBtn[hidden]{display:none}
+#pauseBtn[hidden],#muteBtn[hidden]{display:none}
+#muteBtn{position:fixed;top:96px;right:12px;width:44px;height:44px;border-radius:12px;border:3px solid var(--wood);background:var(--cream);font-size:18px;cursor:pointer}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <button id="pauseBtn" hidden aria-label="일시정지">II</button>
+<button id="muteBtn" hidden aria-label="소리 끄기">🔊</button>
 
 <div id="start" class="screen">
   <div class="card">
@@ -53,6 +55,7 @@ canvas{display:block}
       🕹️ <b>이동</b>: 방향키 / WASD, 휴대폰은 화면을 누른 채 끌기<br>
       🏹 <b>공격</b>: 가까운 몬스터에게 화살이 자동 발사<br>
       ✨ <b>성장</b>: 노란 구슬을 모아 레벨업, 능력 1개 고르기<br>
+      ❤️ 가끔 떨어지는 <b>하트</b>를 주우면 체력 회복<br>
       👑 2분마다 강한 <b>숲의 왕</b>이 나타나요
     </div>
     <button class="btn" id="startBtn">사냥 시작</button>
@@ -103,6 +106,21 @@ function resize() {
 }
 addEventListener("resize", resize); resize();
 
+// ----- 효과음 -----
+let ac = null, muted = false;
+try { muted = localStorage.getItem("forest.mute") === "1"; } catch {}
+function sfx(kind) {
+  if (muted || !ac) return;
+  const now = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  const S = { shoot: ["triangle", 880, 440, .05, .06], hit: ["square", 220, 110, .04, .05], gem: ["sine", 1200, 1800, .05, .08],
+              hurt: ["sawtooth", 160, 60, .12, .2], level: ["triangle", 523, 1046, .12, .35], boss: ["sawtooth", 90, 60, .15, .8],
+              heart: ["sine", 660, 990, .1, .2], die: ["square", 300, 80, .05, .12] }[kind];
+  o.type = S[0]; o.frequency.setValueAtTime(S[1], now); o.frequency.exponentialRampToValueAtTime(S[2], now + S[4]);
+  g.gain.setValueAtTime(S[3], now); g.gain.exponentialRampToValueAtTime(.0001, now + S[4]);
+  o.connect(g).connect(ac.destination); o.start(now); o.stop(now + S[4] + .02);
+}
+function setMute(m) { muted = m; $("muteBtn").textContent = m ? "🔇" : "🔊"; try { localStorage.setItem("forest.mute", m ? "1" : "0"); } catch {} }
+
 const WORLD = 2400;
 const rand = (a, b) => a + Math.random() * (b - a);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -138,14 +156,16 @@ const UPGRADES = [
   { n: "약초 주머니", d: "체력 60% 회복", f: () => P.hp = Math.min(P.maxHp, P.hp + P.maxHp * .6) },
   { n: "자석 구슬", d: "경험치 줍는 범위 +50%", f: () => P.magnet *= 1.5 },
   { n: "매의 눈", d: "사거리 +20%", f: () => P.range *= 1.2 },
+  { n: "수호 나뭇잎", d: "몸 주위를 도는 나뭇잎 +1장", f: () => P.orbit++ },
+  { n: "사냥꾼의 허기", d: "몬스터를 잡을 때마다 체력 +1", f: () => P.vamp++ },
 ];
 
-let P, mobs, arrows, gems, texts, t, kills, spawnT, bossT, state = "start", shake = 0;
+let P, mobs, arrows, gems, texts, parts, hearts, combo = 0, comboT = 0, t, kills, spawnT, bossT, state = "start", shake = 0;
 
 function reset() {
   P = { x: WORLD / 2, y: WORLD / 2, r: 16, hp: 100, maxHp: 100, spd: 190, dmg: 10, cd: .65, cdT: 0,
-        range: 280, multi: 1, pierce: 0, lvl: 1, exp: 0, next: 5, face: 1, hurtT: 0, magnet: 90, walk: 0 };
-  mobs = []; arrows = []; gems = []; texts = [];
+        range: 280, multi: 1, pierce: 0, orbit: 0, orbA: 0, vamp: 0, lvl: 1, exp: 0, next: 5, face: 1, hurtT: 0, magnet: 110, walk: 0 };
+  mobs = []; arrows = []; gems = []; texts = []; parts = []; hearts = []; combo = 0; comboT = 0;
   t = 0; kills = 0; spawnT = 0; bossT = 120;
 }
 
@@ -154,6 +174,7 @@ const keys = {};
 addEventListener("keydown", (e) => {
   keys[e.key.toLowerCase()] = true;
   if ((e.key === "Escape" || e.key.toLowerCase() === "p") && (state === "play" || state === "pause")) togglePause();
+  if (e.key.toLowerCase() === "m" && state !== "start") setMute(!muted);
   if (e.key.startsWith("Arrow")) e.preventDefault();
 });
 addEventListener("keyup", (e) => keys[e.key.toLowerCase()] = false);
@@ -188,7 +209,7 @@ function spawn(kind, boss) {
     y: Math.max(20, Math.min(WORLD - 20, P.y + Math.sin(a) * d)),
     hp: T.hp * scale * (boss ? 9 : 1), maxHp: T.hp * scale * (boss ? 9 : 1),
     spd: T.spd * (boss ? .85 : 1), dmg: T.dmg * (boss ? 2 : 1),
-    r: T.r * (boss ? 2.2 : 1), exp: T.exp * (boss ? 25 : 1), flash: 0, ph: rand(0, 6) });
+    r: T.r * (boss ? 2.2 : 1), exp: T.exp * (boss ? 25 : 1), flash: 0, ph: rand(0, 6), orbT: 0 });
 }
 
 function shoot() {
@@ -200,10 +221,12 @@ function shoot() {
     arrows.push({ x: P.x, y: P.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, life: .9, left: P.pierce, hit: new Set() });
     P.face = Math.cos(a) >= 0 ? 1 : -1;
   }
+  sfx("shoot");
   return true;
 }
 
 function levelUp() {
+  sfx("level");
   P.lvl++; P.exp -= P.next; P.next = Math.floor(P.next * 1.3 + 4);
   state = "level";
   const pool = [...UPGRADES].sort(() => Math.random() - .5).slice(0, 3);
@@ -227,7 +250,7 @@ function gameOver() {
   $("oTime").textContent = fmt(t); $("oKills").textContent = kills;
   $("oLvl").textContent = P.lvl; $("oBest").textContent = fmt(best);
   $("oMsg").textContent = isBest ? "🎉 새로운 최고 기록이에요!" : "조금만 더 버티면 최고 기록이에요!";
-  $("over").hidden = false; $("pauseBtn").hidden = true;
+  $("over").hidden = false; $("pauseBtn").hidden = true; $("muteBtn").hidden = true;
   $("retryBtn").focus();
 }
 
@@ -251,13 +274,21 @@ function update(dt) {
     spawnT = Math.max(.35, 1.3 - t / 140);
   }
   bossT -= dt;
-  if (bossT <= 0) { spawn("boar", true); bossT = 120; texts.push({ x: P.x, y: P.y - 60, s: "👑 숲의 왕 등장!", life: 2, big: true }); }
+  if (bossT <= 0) { spawn("boar", true); bossT = 120; sfx("boss"); texts.push({ x: P.x, y: P.y - 60, s: "👑 숲의 왕 등장!", life: 2, big: true }); }
 
+  P.orbA += dt * 3;
+  for (let i = 0; i < P.orbit; i++) {
+    const a = P.orbA + i * Math.PI * 2 / P.orbit, ox = P.x + Math.cos(a) * 70, oy = P.y + Math.sin(a) * 70;
+    for (const m of mobs) if (m.orbT <= 0 && Math.hypot(m.x - ox, m.y - oy) < m.r + 14) {
+      m.hp -= P.dmg * .8; m.flash = .12; m.orbT = .4;
+      texts.push({ x: m.x, y: m.y - m.r, s: String(Math.round(P.dmg * .8)), life: .6 });
+    }
+  }
   for (const a of arrows) {
     a.x += a.vx * dt; a.y += a.vy * dt; a.life -= dt;
     for (const m of mobs) {
       if (m.hp <= 0 || a.hit.has(m) || Math.hypot(m.x - a.x, m.y - a.y) > m.r + 5) continue;
-      m.hp -= P.dmg; m.flash = .12; a.hit.add(m);
+      m.hp -= P.dmg; m.flash = .12; a.hit.add(m); sfx("hit");
       m.x += a.vx * .012; m.y += a.vy * .012;
       texts.push({ x: m.x, y: m.y - m.r, s: String(Math.round(P.dmg)), life: .6 });
       if (a.left-- <= 0) { a.life = 0; break; }
@@ -268,14 +299,21 @@ function update(dt) {
   for (const m of mobs) {
     const d = dist(m, P) || 1;
     m.x += (P.x - m.x) / d * m.spd * dt; m.y += (P.y - m.y) / d * m.spd * dt;
-    m.flash -= dt; m.ph += dt * 6;
+    m.flash -= dt; m.ph += dt * 6; m.orbT -= dt;
     if (d < m.r + P.r && P.hurtT <= 0) {
-      P.hp -= m.dmg; P.hurtT = .6; shake = .25;
+      P.hp -= m.dmg; P.hurtT = .6; shake = .25; sfx("hurt");
       if (P.hp <= 0) { P.hp = 0; gameOver(); return; }
     }
   }
   for (const m of mobs) if (m.hp <= 0) {
-    kills++;
+    kills++; sfx("die");
+    combo = comboT > 0 ? combo + 1 : 1; comboT = 1.5;
+    if (combo >= 5 && combo % 5 === 0) texts.push({ x: P.x, y: P.y - 50, s: `🔥 ${combo} 연속 처치!`, life: 1.2, big: true });
+    if (P.vamp) P.hp = Math.min(P.maxHp, P.hp + P.vamp);
+    const col = m.kind === "slime" ? "#5ccf6a" : m.kind === "wolf" ? "#9aa2ad" : "#b0703d";
+    for (let i = 0; i < (m.boss ? 30 : 8); i++) { const a = rand(0, 7), sp = rand(60, 220);
+      parts.push({ x: m.x, y: m.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(.3, .6), c: col, r: rand(2, 5) }); }
+    if (m.boss || Math.random() < .04) hearts.push({ x: m.x, y: m.y, ph: 0 });
     const pieces = m.boss ? 10 : 1;
     for (let i = 0; i < pieces; i++) gems.push({ x: m.x + rand(-20, 20) * (pieces > 1), y: m.y + rand(-20, 20) * (pieces > 1), v: m.exp / pieces });
   }
@@ -284,9 +322,15 @@ function update(dt) {
   for (const g of gems) {
     const d = dist(g, P);
     if (d < P.magnet) { g.x += (P.x - g.x) / d * 420 * dt; g.y += (P.y - g.y) / d * 420 * dt; }
-    if (d < P.r + 8) { P.exp += g.v; g.v = 0; }
+    if (d < P.r + 8) { P.exp += g.v; g.v = 0; sfx("gem"); }
   }
   gems = gems.filter((g) => g.v > 0);
+  for (const h of hearts) { h.ph += dt * 4;
+    if (dist(h, P) < P.r + 14) { h.got = true; P.hp = Math.min(P.maxHp, P.hp + 30); sfx("heart"); texts.push({ x: P.x, y: P.y - 30, s: "+30 ❤️", life: .9 }); } }
+  hearts = hearts.filter((h) => !h.got);
+  for (const q of parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .92; q.vy *= .92; q.life -= dt; }
+  parts = parts.filter((q) => q.life > 0);
+  comboT -= dt;
   for (const x of texts) { x.y -= 30 * dt; x.life -= dt; }
   texts = texts.filter((x) => x.life > 0);
   shake = Math.max(0, shake - dt);
@@ -385,8 +429,20 @@ function draw() {
     ctx.fillStyle = "#ffc93c"; ctx.beginPath(); ctx.moveTo(g.x, g.y - 7); ctx.lineTo(g.x + 5, g.y); ctx.lineTo(g.x, g.y + 7); ctx.lineTo(g.x - 5, g.y); ctx.fill();
     ctx.fillStyle = "#fff6c9"; ctx.fillRect(g.x - 1.5, g.y - 4, 3, 3);
   }
+  for (const h of hearts) if (inView(h, 20)) {
+    const y = h.y + Math.sin(h.ph) * 3; ctx.fillStyle = "#e6303a"; ctx.beginPath();
+    ctx.moveTo(h.x, y + 8); ctx.bezierCurveTo(h.x - 14, y - 2, h.x - 6, y - 12, h.x, y - 4);
+    ctx.bezierCurveTo(h.x + 6, y - 12, h.x + 14, y - 2, h.x, y + 8); ctx.fill();
+  }
   const ents = [...mobs.filter((m) => inView(m, 80)), P, ...deco.filter((d) => d.k === "tree" && inView(d, 80))].sort((a, b) => a.y - b.y);
   for (const e of ents) e === P ? drawPlayer() : e.k ? drawDeco(e) : drawMob(e);
+  for (const q of parts) { ctx.globalAlpha = Math.min(1, q.life * 3); ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < P.orbit; i++) {
+    const a = P.orbA + i * Math.PI * 2 / P.orbit, ox = P.x + Math.cos(a) * 70, oy = P.y + Math.sin(a) * 70;
+    ctx.save(); ctx.translate(ox, oy); ctx.rotate(a * 2); ctx.fillStyle = "#8be07a"; ctx.beginPath(); ctx.ellipse(0, 0, 13, 6, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#2f7d3e"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.stroke(); ctx.restore();
+  }
   ctx.strokeStyle = "#f5e6b8"; ctx.lineWidth = 3; ctx.lineCap = "round";
   for (const a of arrows) { const l = Math.hypot(a.vx, a.vy); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x - a.vx / l * 16, a.y - a.vy / l * 16); ctx.stroke(); }
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -416,7 +472,9 @@ function draw() {
 function begin() {
   reset(); state = "play";
   ["start", "over", "levelup", "paused"].forEach((id) => $(id).hidden = true);
-  $("pauseBtn").hidden = false;
+  $("pauseBtn").hidden = false; $("muteBtn").hidden = false;
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+  if (ac && ac.state === "suspended") ac.resume();
 }
 function togglePause() {
   if (state === "play") { state = "pause"; $("paused").hidden = false; $("resumeBtn").focus(); }
@@ -426,6 +484,8 @@ $("startBtn").onclick = begin;
 $("retryBtn").onclick = begin;
 $("pauseBtn").onclick = togglePause;
 $("resumeBtn").onclick = togglePause;
+$("muteBtn").onclick = () => setMute(!muted);
+setMute(muted);
 document.addEventListener("visibilitychange", () => { if (document.hidden && state === "play") togglePause(); });
 $("bestText").textContent = best ? `🏆 최고 기록: ${fmt(best)} 버티기` : "";
 

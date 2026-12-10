@@ -1,97 +1,82 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hunter Helper · 게임 사냥 도우미</title>
-  <meta name="claude:search" content="게임 사냥 도우미: 사냥 시간을 재고 처치 버튼으로 몬스터 수를 세면 시간당 경험치와 레벨업 예상 시간을 계산해 주는 도구입니다. 획득 아이템과 지난 사냥 기록도 남길 수 있습니다. 어두운 화면에 노란 큰 버튼이 있는 사냥 카운터, 경험치 계산기입니다.">
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>헌터 헬퍼</title>
+<meta name="claude:search" content="헌터 헬퍼: 사냥을 주제로 한 작은 앱 모음의 첫 화면입니다. 숲속 몬스터를 사냥하는 액션 게임 숲의 사냥꾼과 게임 사냥 기록 도구, 취업 지원 관리, 최저가 가격 기록, 할 일을 몬스터처럼 처치하는 게임형 할 일 목록으로 갈 수 있습니다. 초록 숲 그림 위의 카드형 앱 목록입니다.">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 밝고 신나는 숲속 모험의 입구
+   IDEA: 사냥꾼 오두막 앞 나무 표지판 — 길마다 다른 사냥터
+   PICTURE: 언덕과 나무가 겹친 숲 풍경 위로 사냥꾼이 서 있는 띠 그림
+   COLOUR and TYPE: 숲 초록, 하늘, 나무 갈색, 황금 / Jua
+   LAYOUT: 풍경 띠 + 제목 → 대표 게임 큰 카드 → 도구 카드 4개 격자 */
+:root{color-scheme:light dark;--bg:light-dark(#e9f3dc,#0f1f14);--card:light-dark(#fffaf0,#1b2e20);--ink:light-dark(#1d2a1f,#eef5e6);--muted:light-dark(#6b5a43,#b8c7ae);--line:light-dark(#7a4a24,#4c6b4f);--leaf:#2f7d3e;--gold:#ffc93c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Jua",system-ui,sans-serif;overflow-x:clip}
+.scene{position:relative;height:clamp(200px,34vw,300px);overflow:hidden;background:linear-gradient(#9fd6f2,#d8f0e0)}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.scene h1{position:absolute;left:max(5vw,16px);bottom:18px;margin:0;font-size:clamp(36px,8vw,52px);line-height:1.05;font-weight:400;color:#fff;text-shadow:0 3px 0 #1d4a28}
+main{max-width:900px;margin:0 auto;padding:20px 16px 40px}
+.lead{margin:0 0 18px;font-size:17px;color:var(--muted)}
+a.card{display:block;text-decoration:none;color:inherit;background:var(--card);border:3px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 5px 0 var(--line);transition:transform .15s}
+a.card:hover{transform:translateY(-3px)}
+a.card:focus-visible{outline:3px solid #2b7bd8;outline-offset:3px}
+.big{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin-bottom:20px;background:var(--leaf);color:#fff;border-color:#1d4a28;box-shadow:0 5px 0 #1d4a28}
+.big .ic{font-size:56px}
+.big h2{margin:0;font-size:30px;font-weight:400}
+.big p{margin:4px 0 0}
+.play{display:inline-block;margin-top:10px;background:var(--gold);color:#1d2a1f;border-radius:12px;padding:6px 16px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:16px}
+.grid .ic{font-size:36px}
+.grid h3{margin:4px 0 2px;font-size:22px;font-weight:400}
+.grid p{margin:0;color:var(--muted);font-size:15px}
+footer{text-align:center;color:var(--muted);font-size:14px;padding:10px 16px 30px}
+@media(prefers-reduced-motion:reduce){a.card{transition:none}}
+</style>
 </head>
 <body>
-  <header>
-    <h1>🏹 Hunter Helper</h1>
-    <p class="sub">게임 사냥 기록과 효율 계산을 도와주는 도구</p>
-  </header>
+<header class="scene">
+  <svg viewBox="0 0 900 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <circle cx="760" cy="70" r="38" fill="#fff4b0"/>
+    <path d="M0 210Q150 140 300 200T600 190T900 180V300H0Z" fill="#7cc47a"/>
+    <path d="M0 240Q200 190 420 235T900 225V300H0Z" fill="#4f9f52"/>
+    <g id="tr"><rect x="-6" y="-10" width="12" height="34" fill="#6b4423"/><circle cy="-30" r="30" fill="#1f5a2c"/><circle cx="-14" cy="-22" r="20" fill="#2a7438"/><circle cx="12" cy="-42" r="16" fill="#3c8f48"/></g>
+    <use href="#tr" transform="translate(90 215) scale(1.1)"/><use href="#tr" transform="translate(180 230) scale(.8)"/>
+    <use href="#tr" transform="translate(520 222) scale(1.1)"/><use href="#tr" transform="translate(820 230) scale(.9)"/>
+    <g transform="translate(610 250)">
+      <ellipse cy="14" rx="22" ry="6" fill="#0003"/>
+      <rect x="-10" y="-2" width="8" height="14" fill="#3d2614"/><rect x="3" y="-2" width="8" height="14" fill="#3d2614"/>
+      <ellipse cy="-14" rx="18" ry="20" fill="#2f7d3e"/><circle cx="3" cy="-38" r="13" fill="#ffd9b0"/>
+      <path d="M-14 -36Q0 -68 18 -42Q3 -50 -14 -36Z" fill="#245f30"/><circle cx="9" cy="-38" r="2.4" fill="#1d2a1f"/>
+      <path d="M20 -30a18 18 0 0 1 0 34" stroke="#8a5a2b" stroke-width="4" fill="none"/>
+    </g>
+    <g transform="translate(700 262)"><ellipse cy="8" rx="18" ry="4" fill="#0002"/><path d="M-18 6Q-18 -22 0 -24Q18 -22 18 6Z" fill="#5ccf6a"/><circle cx="-5" cy="-8" r="3.5" fill="#fff"/><circle cx="7" cy="-8" r="3.5" fill="#fff"/><circle cx="-6" cy="-8" r="1.7"/><circle cx="6" cy="-8" r="1.7"/></g>
+  </svg>
+  <h1>🏹 헌터 헬퍼</h1>
+</header>
 
-  <main>
-    <!-- 1. 사냥 설정 -->
-    <section class="card">
-      <h2>⚙️ 사냥 설정</h2>
-      <div class="grid2">
-        <label>사냥터 이름
-          <input id="spot" type="text" placeholder="예: 어둠의 숲">
-        </label>
-        <label>몬스터 1마리당 경험치
-          <input id="expPerKill" type="number" min="0" value="100">
-        </label>
-        <label>레벨업까지 남은 경험치
-          <input id="expGoal" type="number" min="0" value="10000">
-        </label>
-      </div>
-    </section>
+<main>
+  <p class="lead">사냥을 주제로 만든 작은 앱 모음이에요. 게임도 하고, 생활 속 사냥도 도와줘요.</p>
 
-    <!-- 2. 사냥 진행 -->
-    <section class="card">
-      <h2>⏱️ 사냥 진행</h2>
-      <div class="timer" id="timer">00:00:00</div>
-      <div class="row">
-        <button id="startBtn" class="primary">시작</button>
-        <button id="pauseBtn" disabled>일시정지</button>
-        <button id="endBtn" class="danger" disabled>사냥 끝내기</button>
-      </div>
-
-      <button id="killBtn" class="kill" disabled>⚔️ 처치 +1</button>
-      <div class="row small">
-        <button id="kill10Btn" disabled>+10</button>
-        <button id="undoBtn" disabled>-1 되돌리기</button>
-      </div>
-
-      <div class="stats">
-        <div><span>처치 수</span><b id="kills">0</b></div>
-        <div><span>얻은 경험치</span><b id="exp">0</b></div>
-        <div><span>시간당 처치</span><b id="killsPerHour">0</b></div>
-        <div><span>시간당 경험치</span><b id="expPerHour">0</b></div>
-      </div>
-
-      <div class="progress-wrap">
-        <div class="progress-label">
-          레벨업 진행도 <b id="progressPct">0%</b>
-          · 예상 남은 시간 <b id="eta">-</b>
-        </div>
-        <div class="progress"><div id="progressBar"></div></div>
-      </div>
-    </section>
-
-    <!-- 3. 획득 아이템 -->
-    <section class="card">
-      <h2>🎁 획득 아이템</h2>
-      <form id="dropForm" class="row">
-        <input id="dropName" type="text" placeholder="아이템 이름" required>
-        <input id="dropCount" type="number" min="1" value="1" class="narrow">
-        <button type="submit">추가</button>
-      </form>
-      <ul id="dropList" class="list"></ul>
-    </section>
-
-    <!-- 4. 사냥 기록 -->
-    <section class="card">
-      <h2>📜 지난 사냥 기록</h2>
-      <ul id="historyList" class="list"></ul>
-      <button id="clearHistoryBtn" class="link">기록 전체 삭제</button>
-    </section>
-  </main>
-
-  <div id="askBox" class="ask" hidden>
-    <div class="ask-card" role="dialog" aria-modal="true" aria-labelledby="askText">
-      <p id="askText"></p>
-      <div class="row">
-        <button id="askNo">취소</button>
-        <button id="askYes" class="primary">확인</button>
-      </div>
+  <a class="card big" href="game/">
+    <span class="ic">🌲</span>
+    <div>
+      <h2>숲의 사냥꾼</h2>
+      <p>몰려오는 몬스터를 활로 사냥하며 최대한 오래 살아남는 액션 게임</p>
+      <span class="play">▶ 지금 플레이</span>
     </div>
-  </div>
+  </a>
 
-  <footer>기록은 이 브라우저에만 저장됩니다.</footer>
-  <script src="app.js"></script>
+  <div class="grid">
+    <a class="card" href="todo/"><span class="ic">⚔️</span><h3>할 일 사냥꾼</h3><p>할 일이 몬스터로! 처치하면 레벨업</p></a>
+    <a class="card" href="log/"><span class="ic">📝</span><h3>사냥 기록 도구</h3><p>다른 게임 사냥 시간과 시간당 경험치 계산</p></a>
+    <a class="card" href="job/"><span class="ic">💼</span><h3>취업 사냥꾼</h3><p>지원한 회사와 마감일을 한눈에</p></a>
+    <a class="card" href="price/"><span class="ic">🎯</span><h3>최저가 사냥꾼</h3><p>가격을 기록하고 목표가에 명중!</p></a>
+  </div>
+</main>
+<footer>기록은 각자의 브라우저에만 저장돼요.</footer>
 </body>
 </html>
